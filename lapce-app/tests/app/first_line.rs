@@ -400,6 +400,17 @@ fn out_after(
     wrong
 }
 
+/// The lines above the caret's own are in view with it, though its own is higher than they leave
+/// room for.
+pub fn a_caret_that_jumps_into_a_long_line_is_in_a_high_view() {
+    let line = |n: usize| format!("line {n} {}\n", "and more words ".repeat(500));
+    let text: String = (0..300).map(line).collect();
+    let wrong = out_after(&text, (1300, 1600), 12, |lapce, n| {
+        jump(lapce, n * 53 % 300, [0, 3, 150, 900][n % 4]);
+    });
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 fn pages_through_prose(height: u32) {
     let wrong = out_after(&prose(), (1300, height), 7 * 11, |lapce, n| {
         let lines = [150, 60, 250, 90, 200, 299, 120];

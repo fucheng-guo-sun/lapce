@@ -307,7 +307,6 @@ impl EditorData {
             if tries > 0 && !first.follows_caret.get() {
                 // A scroll that came with the move, as by a page, can have led to lines that push
                 // the caret out once they are laid out.
-                editor.screen_lines().with_untracked(|_| ());
                 let is_in_view = editor.row_is_in_view(editor.caret_row());
                 first.follows_caret.set(!is_in_view);
             }
