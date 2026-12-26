@@ -8514,17 +8514,23 @@ fn another_programs_text_is_told_to_a_server_as_saved() {
         Script::new().wants_saves(true),
     );
     open_confirmed(&mut lapce, "a.txt");
-    write_from_outside(&mut lapce, "a.txt", "one\n");
+    // A write in place has the file empty for a moment, and that can be told as well.
+    let replace = |lapce: &Lapce, text: &str| {
+        write_on_disk(lapce, "new.txt", text);
+        let folder = lapce.fixture.workspace();
+        std::fs::rename(folder.join("new.txt"), folder.join("a.txt")).unwrap();
+    };
+    replace(&lapce, "one\n");
     let mut told = vec![("change", Some("one\n")), ("save", Some("one\n"))];
     wait_told(&mut lapce, &told);
     // The same text once more is no change.
-    write_on_disk(&lapce, "a.txt", "one\n");
-    write_from_outside(&mut lapce, "a.txt", "two\n");
+    replace(&lapce, "one\n");
+    replace(&lapce, "two\n");
     told.extend([("change", Some("two\n")), ("save", Some("two\n"))]);
     wait_told(&mut lapce, &told);
     // A file with unsaved text keeps it.
     type_unsaved(&mut lapce, "x");
-    write_on_disk(&lapce, "a.txt", "three\n");
+    replace(&lapce, "three\n");
     wait_marked(&mut lapce, "a.txt");
     type_unsaved(&mut lapce, "y");
     told.extend([("change", Some("xtwo\n")), ("change", Some("yxtwo\n"))]);
