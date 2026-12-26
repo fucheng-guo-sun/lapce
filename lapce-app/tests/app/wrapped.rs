@@ -2,13 +2,14 @@
 
 use floem::{
     kurbo::Vec2,
-    reactive::{SignalGet, SignalUpdate},
+    reactive::{SignalGet, SignalUpdate, SignalWith},
 };
 use lapce_app::{editor::EditorData, window_tab::WindowTabData};
+use lapce_core::{buffer::rope_text::RopeText, cursor::CursorAffinity};
 
 use crate::{
     driver::{Fixture, Lapce, bounds, nodes},
-    tests::{open_confirmed, read_first_tab, resized_window_layout},
+    tests::{open_confirmed, read_first_tab, resized_window_layout, turn_wheel},
 };
 
 const WRAPPED: &str = "[editor]\nwrap-style = \"editor-width\"\n";
@@ -94,4 +95,79 @@ pub fn a_wrapped_commit_message_stays_in_its_box() {
     }
     let rows = read_first_tab(&lapce, |tab| tab.source_control.editor.drawn_rows());
     assert!(rows > 2, "the message is wrapped");
+}
+
+/// How high the content is, and how high it is with the rows that are known.
+fn heights(lapce: &Lapce) -> (f64, f64) {
+    in_editor(lapce, |editor| {
+        let line_height =
+            editor.common.config.get_untracked().editor.line_height() as f64;
+        let view = editor.editor.editor_view_id.get_untracked().unwrap();
+        (
+            view.layout_rect_in_parent().height(),
+            editor.drawn_rows() as f64 * line_height,
+        )
+    })
+}
+
+fn long_wrapped() -> Lapce {
+    let text: String = (0..400)
+        .map(|n| format!("line {n} {}\n", "and more words ".repeat(n * 7 % 40)))
+        .collect();
+    let settings =
+        format!("{WRAPPED}scroll-beyond-last-line = false\nsticky-header = false\n");
+    let mut lapce =
+        Lapce::start(Fixture::new().file("a.txt", &text).settings(&settings));
+    resized_window_layout(&mut lapce, 1300, 800);
+    open_confirmed(&mut lapce, "a.txt");
+    lapce.settle();
+    lapce
+}
+
+pub fn wrapped_text_is_as_high_as_the_rows_that_are_known() {
+    let mut lapce = long_wrapped();
+    let check = |lapce: &Lapce, what: &str| {
+        let (height, rows) = heights(lapce);
+        assert!((height - rows).abs() < 1.5, "{what}: {height}, rows {rows}");
+    };
+    check(&lapce, "opened");
+    for turn in 0..5 {
+        turn_wheel(&lapce, 600.0, 180.0, 0.0, -9.0);
+        lapce.settle();
+        check(&lapce, &format!("wheel {turn}"));
+    }
+    for line in [300, 100, 399, 200] {
+        in_editor(&lapce, move |editor| {
+            let doc = editor.doc();
+            let offset = doc.buffer.with_untracked(|b| b.offset_of_line(line));
+            editor.cursor().update(|cursor| {
+                cursor.set_offset(offset, CursorAffinity::Forward, false, false)
+            });
+        });
+        lapce.settle();
+        check(&lapce, &format!("jump to {line}"));
+        lapce.type_text("x");
+        lapce.settle();
+        check(&lapce, &format!("a letter on {line}"));
+    }
+    for (width, height) in [(900, 800), (1500, 600), (1500, 1100)] {
+        resized_window_layout(&mut lapce, width, height);
+        lapce.settle();
+        check(&lapce, &format!("{width} by {height}"));
+    }
+}
+
+pub fn a_scroll_through_rows_that_are_known_lays_nothing_out() {
+    let mut lapce = long_wrapped();
+    let mut layouts = |down: f32| {
+        lapce.counts();
+        turn_wheel(&lapce, 600.0, 180.0, 0.0, down);
+        lapce.settle();
+        lapce.counts()["layouts"].as_u64().unwrap()
+    };
+    // Less than the view's height each, so that every row is seen.
+    let down: u64 = (0..6).map(|_| layouts(-3.0)).sum();
+    assert!(down > 0, "rows are seen for the first time");
+    assert_eq!(layouts(18.0), 0);
+    assert_eq!(layouts(-18.0), 0);
 }

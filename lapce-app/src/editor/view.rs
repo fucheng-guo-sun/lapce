@@ -16,7 +16,8 @@ use floem::{
     },
     prelude::SignalTrack,
     reactive::{
-        Effect, Memo, ReadSignal, RwSignal, SignalGet, SignalUpdate, SignalWith,
+        Effect, Memo, ReadSignal, RwSignal, Scope, SignalGet, SignalUpdate,
+        SignalWith,
     },
     style::{CursorColor, CursorStyle, PropExtractorExt, Style, TextColor},
     taffy,
@@ -297,6 +298,28 @@ pub fn editor_view(
         // The height given in the layout being made.
         let given = Rc::new(Cell::new(0.0_f32));
         let made = given.clone();
+        // The rows the content is as high as. None till a layout that is asked for is made.
+        let rows = Rc::new(Cell::new(None));
+        let laid_out = rows.clone();
+        let of = e_data.clone();
+        let look = move || {
+            if rows.get().is_some_and(|rows| rows != of.drawn_rows()) {
+                rows.set(None);
+                id.request_mark_view_layout_dirty();
+                id.request_layout();
+            }
+        };
+        let look = Rc::new(look);
+        // Lines that come into view are laid out with the screen lines, which tells no event. When
+        // all layouts are dropped the lines in view can come out as they were.
+        let look_too = look.clone();
+        Effect::new(move |_| {
+            doc.with(|doc| doc.cache_rev).track();
+            screen_lines.track();
+            look_too();
+        });
+        let layouts = e_data.editor.lines().layout_event;
+        layouts.listen_with(Scope::current(), move |_| look());
         crate::measure::set_measure(
             id,
             move |known, available| {
@@ -308,10 +331,13 @@ pub fn editor_view(
                     .filter(|height| *height != given.get())
                     .unwrap_or(view_height.get());
                 view_height.set(height);
+                // It lays lines out itself, and counts their rows.
+                laid_out.set(None);
                 let (width, height) = editor_content_size(
                     &e_data,
                     Size::new(viewport.get_untracked().width(), height as f64),
                 );
+                laid_out.set(Some(e_data.drawn_rows()));
                 given.set(height as f32);
                 taffy::Size {
                     width: known.width.unwrap_or(width as f32),
