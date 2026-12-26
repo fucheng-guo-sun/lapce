@@ -1076,9 +1076,16 @@ pub const ALL: &[Test] = &[
     Test::headless_only("the_first_line_stays_over_letters_typed_in_view_where_lines_wrap", first_line::the_first_line_stays_over_letters_typed_in_view_where_lines_wrap),
     Test::headless_only("the_first_line_stays_when_a_line_right_above_it_is_laid_out", first_line::the_first_line_stays_when_a_line_right_above_it_is_laid_out),
     Test::headless_only("the_first_line_stays_over_each_letter_above_it_at_many_places", first_line::the_first_line_stays_over_each_letter_above_it_at_many_places),
+    Test::headless_only("the_first_line_stays_when_all_lines_are_laid_out_anew_twice", first_line::the_first_line_stays_when_all_lines_are_laid_out_anew_twice),
     Test::headless_only("the_first_line_stays_over_a_change_above_it", first_line::the_first_line_stays_over_a_change_above_it),
     Test::headless_only("the_first_line_stays_over_a_change_above_it_where_lines_wrap", first_line::the_first_line_stays_over_a_change_above_it_where_lines_wrap),
     Test::headless_only("a_letter_looks_at_the_errors_of_the_lines_in_view_alone", line_errors::a_letter_looks_at_the_errors_of_the_lines_in_view_alone),
+    Test::headless_only("a_caret_that_jumps_in_wrapped_prose_is_in_a_narrow_and_high_view", first_line::a_caret_that_jumps_in_wrapped_prose_is_in_a_narrow_and_high_view),
+    Test::headless_only("a_file_of_wrapped_prose_opened_at_a_line_shows_it", first_line::a_file_of_wrapped_prose_opened_at_a_line_shows_it),
+    Test::headless_only("a_caret_that_jumps_into_a_long_line_is_in_a_high_view", first_line::a_caret_that_jumps_into_a_long_line_is_in_a_high_view),
+    Test::headless_only("a_caret_that_goes_by_pages_in_wrapped_prose_is_in_view", first_line::a_caret_that_goes_by_pages_in_wrapped_prose_is_in_view),
+    Test::headless_only("a_caret_that_goes_by_pages_in_wrapped_prose_is_in_a_high_view", first_line::a_caret_that_goes_by_pages_in_wrapped_prose_is_in_a_high_view),
+    Test::headless_only("a_caret_that_jumps_in_wrapped_prose_is_in_view", first_line::a_caret_that_jumps_in_wrapped_prose_is_in_view),
     Test::headless_only("the_first_line_stays_whenever_the_rows_above_it_change", first_line::the_first_line_stays_whenever_the_rows_above_it_change),
     Test::headless_only("an_edit_in_one_pane_leaves_the_other_where_it_is", caret::an_edit_in_one_pane_leaves_the_other_where_it_is),
     Test::headless_only("an_edit_in_a_pane_goes_to_its_caret_after_one_in_the_other", caret::an_edit_in_a_pane_goes_to_its_caret_after_one_in_the_other),
@@ -1605,6 +1612,10 @@ pub const ALL: &[Test] = &[
     Test::headless_only(
         "typing_goes_on_after_the_theme_color_settings_are_closed",
         typing_goes_on_after_the_theme_color_settings_are_closed,
+    ),
+    Test::headless_only(
+        "the_colours_keep_up_with_typing",
+        the_colours_keep_up_with_typing,
     ),
     Test::headless_only(
         "twenty_letters_leave_nobody_behind_who_holds_the_document",
@@ -14719,6 +14730,152 @@ fn typing_goes_on_after_the_theme_color_settings_are_closed() {
     lapce.type_text("x");
     lapce.settle();
     assert_eq!(lapce.document_text("a.txt").as_deref(), Some("alpha\nx"));
+}
+
+/// The letters come without a rest, so that a parse runs at each.
+fn the_colours_keep_up_with_typing() {
+    use floem::{
+        reactive::{SignalGet, SignalWith},
+        views::editor::text::Styling,
+    };
+    use lapce_core::{
+        buffer::rope_text::RopeText,
+        language::LapceLanguage,
+        syntax::{Syntax, SyntaxLayers, highlight::HighlightConfiguration},
+    };
+    const MANY: usize = 4000;
+    let text = format!("[\n{}[\n[\n5,\n\n6]]]", "\"\u{5b57}b\", 23,\n".repeat(MANY));
+    let mut lapce = Lapce::start(Fixture::new().file("a.json", &text));
+    open_confirmed(&mut lapce, "a.json");
+    lapce.focus_editor();
+    let json = || {
+        let query = "(string) @string (number) @constant";
+        let language = tree_sitter_json::language();
+        let config = HighlightConfiguration::new(language, query, "", "");
+        let mut syntax = Syntax::from_language(LapceLanguage::Json);
+        syntax.layers = Some(SyntaxLayers::new_empty(config.unwrap().into()));
+        syntax
+    };
+    let doc = |lapce: &lapce_app::test_support::HeadlessLapce| {
+        let editor = first_tab(lapce).main_split.active_editor.get_untracked();
+        editor.unwrap().doc()
+    };
+    lapce.with_headless(move |lapce| {
+        let doc = doc(lapce);
+        doc.set_syntax(json());
+        doc.parse_anew();
+    });
+    // A settle knows nothing of a parse that runs.
+    let is_parsed = move |lapce: &Lapce| {
+        lapce.with_headless(move |lapce| {
+            let doc = doc(lapce);
+            doc.syntax().with_untracked(|syntax| {
+                syntax.styles.is_some() && syntax.rev == doc.rev()
+            })
+        })
+    };
+    lapce.wait_until_app("the first parse", is_parsed);
+    let typed_in = lapce.with_headless(|lapce| {
+        let editor = first_tab(lapce).main_split.active_editor.get_untracked();
+        let editor = editor.unwrap();
+        let offset = editor.cursor().with_untracked(|c| c.offset());
+        editor.editor.line_of_offset(offset)
+    });
+    let type_a_letter = |lapce: &mut lapce_app::test_support::HeadlessLapce| {
+        let window = lapce.app.windows()[0];
+        let letter = winit::event::Ime::Commit("4".to_string());
+        let event = winit::event::WindowEvent::Ime(letter);
+        lapce.app.send_window_event(window, event);
+    };
+    lapce.with_headless(move |lapce| {
+        let doc = doc(lapce);
+        let mut parsed = std::collections::HashSet::new();
+        for _ in 0..200 {
+            type_a_letter(lapce);
+            let _ = lapce.app.settle_within(Duration::ZERO);
+            std::thread::sleep(Duration::from_millis(3));
+            doc.syntax().with_untracked(|syntax| {
+                parsed.insert(syntax.rev);
+                let text = doc.buffer.with_untracked(|b| b.to_string());
+                for (range, style) in syntax.styles.as_ref().unwrap().iter() {
+                    let part = &text[range.start()..range.end()];
+                    let is_string = style.fg_color.as_deref() == Some("string");
+                    assert_eq!(part.starts_with('"'), is_string, "{part}");
+                }
+            });
+        }
+        // The first is that of the text before.
+        assert!(parsed.len() > 2, "{parsed:?} while typing");
+        // The second finds the parse of the first.
+        type_a_letter(lapce);
+        type_a_letter(lapce);
+        // What is painted till the parse has ended.
+        doc.line_style(typed_in);
+    });
+    lapce.wait_until_app("the last parse", is_parsed);
+    lapce.with_headless(move |lapce| {
+        let doc = doc(lapce);
+        let mut anew = json();
+        let text = doc.buffer.with_untracked(|b| b.to_string());
+        anew.parse(1, text.into(), None).unwrap();
+        let colours = |syntax: &Syntax| {
+            let styles = syntax.styles.as_ref().unwrap().iter();
+            styles
+                .map(|(range, style)| (range, style.fg_color.clone()))
+                .collect::<Vec<_>>()
+        };
+        doc.syntax().with_untracked(|syntax| {
+            assert_eq!(syntax.rev, doc.rev());
+            assert_eq!(colours(syntax), colours(&anew));
+        });
+        let (start, end) = doc.buffer.with_untracked(|b| {
+            (b.offset_of_line(typed_in), b.offset_of_line(typed_in + 1))
+        });
+        let of_the_line: Vec<_> = colours(&anew)
+            .into_iter()
+            .filter(|(range, _)| range.start() >= start && range.end() <= end)
+            .map(|(range, _)| (range.start() - start, range.end() - start))
+            .collect();
+        assert!(of_the_line.iter().any(|(start, end)| end - start > 200));
+        let painted = doc.line_style(typed_in);
+        let painted: Vec<_> = painted
+            .iter()
+            .map(|style| (style.start, style.end))
+            .filter(|(_, painted_to)| *painted_to <= end - start)
+            .collect();
+        assert_eq!(painted, of_the_line);
+
+        // The empty line is as deep as the list around its own, also in a text that has no parse
+        // yet.
+        let empty = doc.buffer.with_untracked(|b| b.last_line()) - 1;
+        let list = |doc: &std::rc::Rc<lapce_app::doc::Doc>, line| {
+            let editor = floem::views::editor::id::EditorId::next();
+            doc.styling().indent_line(editor, line, "\n")
+        };
+        assert_eq!(list(&doc, empty), empty - 3);
+        let start = lapce_core::selection::Selection::caret(
+            0,
+            lapce_core::cursor::CursorAffinity::Backward,
+        );
+        let edit_type = lapce_core::editor::EditType::InsertChars;
+        doc.do_raw_edit(&[(start, "1\n2\n3\n")], edit_type);
+        assert_eq!(list(&doc, empty + 3), empty);
+
+        // A parse of the text in the old language runs now.
+        doc.set_syntax(Syntax::from_language(LapceLanguage::PlainText));
+        doc.parse_anew();
+    });
+    lapce.never(
+        Duration::from_secs(1),
+        "the answer in the old language",
+        || false,
+    );
+    lapce.with_headless(move |lapce| {
+        doc(lapce).syntax().with_untracked(|syntax| {
+            assert_eq!(syntax.language, LapceLanguage::PlainText);
+            assert!(syntax.styles.is_none());
+        });
+    });
 }
 
 /// Each asks the proxy for hints, code actions and more, and gets errors, as nobody serves the file.

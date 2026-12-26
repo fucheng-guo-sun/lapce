@@ -77,6 +77,7 @@
 - Fix a diff left open whose old side could be empty after a restart
 - Fix a freeze after typing into a file before its text was there, as with a large file or a remote workspace
 - Fix wrapped text in view moving by some lines, now and then, on a change of the text above it
+- Fix a jump in a file with long wrapped lines leaving the caret out of view, as to a line, a find result or a definition
 - Fix Vim's line commands, such as `dd`, taking lines out of a read-only file's view
 - Fix a breakpoint going to the new line when one is put in right above its own
 - Fix Disable For Workspace being forgotten at a restart, with the plugins disabled everywhere taken as the workspace's own
@@ -85,6 +86,7 @@
 - Fix a crash on opening the theme colour settings, and on closing, renaming or deleting a file after they were open
 - Fix a crash on typing after another program made an open file shorter, and keep the caret, selections and snippet placeholders of every editor on a file in place as its text changes
 - Fix a crash that lost all unsaved text, on typing quickly into a file with colours that has letters beyond ASCII, such as `→` or `字`
+- The colours of a file keep up with quick typing. They stood still until it stopped, in long files at any speed
 - Fix memory that each letter typed took for as long as its file was open, where no language server answers
 - Lapce goes on after a panic in one of its background jobs, such as a find or the colours of a file, and says so. It ended
 - Start without `stderr.log` and `stdout.log` when they cannot be opened, and name a plugin that does not fit in the log instead of panicking
