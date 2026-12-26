@@ -1111,11 +1111,15 @@ fn editor_content_size(e_data: &EditorData, viewport_size: Size) -> (f64, f64) {
 
     let is_local = e_data.doc().content.with_untracked(|c| c.is_local());
 
-    let width = editor.max_line_width() + 10.0;
-    let width = if !is_local {
-        width.max(viewport_size.width)
+    let wrapped = editor.es.with_untracked(|style| style.wrap_method())
+        == WrapMethod::EditorWidth;
+    let width = if wrapped {
+        // The text is as wide as its place, which the view's parent gives.
+        MIN_WRAPPED_WIDTH as f64
+    } else if is_local {
+        editor.max_line_width() + 10.0
     } else {
-        width
+        (editor.max_line_width() + 10.0).max(viewport_size.width)
     };
     let last_line_height = line_height * e_data.drawn_rows() as f64;
     let height = last_line_height.max(line_height);
@@ -2218,10 +2222,17 @@ fn editor_content(
         let editor_content_view =
             editor_view(e_data.get_untracked(), debug_breakline, is_active).style(
                 move |s| {
-                    s.absolute()
-                        .margin_left(1.0)
-                        .min_size_full()
-                        .cursor(CursorStyle::Text)
+                    let wrapped =
+                        editor_wrap(&config.get()) == WrapMethod::EditorWidth;
+                    let s = s.absolute().cursor(CursorStyle::Text).min_height_full();
+                    // A caret at the start of the text needs the pixel left of it.
+                    if wrapped {
+                        s.inset_left(1.0)
+                            .inset_right(0.0)
+                            .min_width(MIN_WRAPPED_WIDTH)
+                    } else {
+                        s.margin_left(1.0).min_width_full()
+                    }
                 },
             );
 

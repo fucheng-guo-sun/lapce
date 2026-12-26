@@ -9,7 +9,7 @@ use crate::{
         CountingListener, Fixture, Lapce, bounds, count_nodes, find_node, has_node,
         logged, node_id, nodes, subtree,
     },
-    first_line, terminal,
+    first_line, terminal, wrapped,
 };
 
 pub const ALL: &[Test] = &[
@@ -1085,6 +1085,8 @@ pub const ALL: &[Test] = &[
     Test::headless_only("a_caret_that_goes_by_pages_in_wrapped_prose_is_in_view", first_line::a_caret_that_goes_by_pages_in_wrapped_prose_is_in_view),
     Test::headless_only("a_caret_that_goes_by_pages_in_wrapped_prose_is_in_a_high_view", first_line::a_caret_that_goes_by_pages_in_wrapped_prose_is_in_a_high_view),
     Test::headless_only("a_caret_that_jumps_in_wrapped_prose_is_in_view", first_line::a_caret_that_jumps_in_wrapped_prose_is_in_view),
+    Test::headless_only("wrapped_text_does_not_scroll_sideways", wrapped::wrapped_text_does_not_scroll_sideways),
+    Test::headless_only("a_wrapped_commit_message_stays_in_its_box", wrapped::a_wrapped_commit_message_stays_in_its_box),
     Test::headless_only("the_first_line_stays_whenever_the_rows_above_it_change", first_line::the_first_line_stays_whenever_the_rows_above_it_change),
     Test::headless_only("an_edit_in_one_pane_leaves_the_other_where_it_is", caret::an_edit_in_one_pane_leaves_the_other_where_it_is),
     Test::headless_only("an_edit_in_a_pane_goes_to_its_caret_after_one_in_the_other", caret::an_edit_in_a_pane_goes_to_its_caret_after_one_in_the_other),

@@ -14,6 +14,7 @@ mod first_line;
 mod language_server;
 mod terminal;
 mod tests;
+mod wrapped;
 
 use std::{
     io::Read,
