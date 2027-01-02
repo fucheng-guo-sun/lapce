@@ -219,7 +219,7 @@ impl AppData {
             })
             .on_event_stop(listener::WindowResized, move |_, size| {
                 resized.keep(|kept| kept.size = *size);
-                is_full_screen.set(fills_the_screen(window));
+                is_full_screen.set(is_in_full_screen());
             })
             .on_event_stop(listener::WindowMoved, move |_, pos| {
                 moved.keep(|kept| kept.pos = Some(*pos));
@@ -248,9 +248,27 @@ impl AppData {
     }
 }
 
-/// A window of macOS does so in full screen alone: else it is below the menu bar. In full screen on
-/// a screen with a notch it does not.
-fn fills_the_screen(window: Window) -> bool {
-    let bounds = window.outer_bounds();
-    bounds.is_some() && bounds == window.monitor_bounds()
+/// Asks AppKit, as floem does not tell it. The size does not: with a menu bar that hides, a maximized
+/// window covers the screen too. Such a window goes to full screen without an event of floem, and
+/// keeps the room for the three buttons there.
+#[cfg(target_os = "macos")]
+fn is_in_full_screen() -> bool {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSApplication, NSWindowStyleMask};
+
+    let Some(main_thread) = MainThreadMarker::new() else {
+        return false;
+    };
+    NSApplication::sharedApplication(main_thread)
+        .windows()
+        .iter()
+        .any(|window| {
+            window.title().to_string() == TITLE
+                && window.styleMask().contains(NSWindowStyleMask::FullScreen)
+        })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn is_in_full_screen() -> bool {
+    false
 }
