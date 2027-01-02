@@ -264,7 +264,7 @@ pub fn the_agents_window_keeps_its_place_and_its_sidebar() {
     go_to(&mut lapce);
     assert_eq!(picture(&mut lapce).size, (1000, 700));
     assert_eq!(sidebar(&mut lapce), Some(404.0));
-    lapce.click_node("Button \"Hide Sidebar\"");
+    lapce.click_node("Button \"Hide sidebar\"");
     lapce.settle();
     wait_until_stored();
     let file = std::fs::read(db(&lapce).join("agents_window")).unwrap();
@@ -274,7 +274,7 @@ pub fn the_agents_window_keeps_its_place_and_its_sidebar() {
     let mut lapce = start_again(lapce, End::Crash, false);
     go_to(&mut lapce);
     assert_eq!(sidebar(&mut lapce), None);
-    lapce.click_node("Button \"Show Sidebar\"");
+    lapce.click_node("Button \"Show sidebar\"");
     lapce.settle();
     assert_eq!(sidebar(&mut lapce), Some(404.0));
 }
@@ -393,13 +393,13 @@ pub fn text_in_a_folder_waits_beside_the_agents_window() {
     assert!(agents(&lapce).is_some());
 }
 
-/// The rows as a screen reader has them, and the title of the page.
+/// The rows and the page as a screen reader has them.
 fn shown(lapce: &mut Lapce) -> (Vec<String>, String) {
     let outline = lapce.snapshot();
     let rows = nodes(&outline).filter(|node| node.starts_with("ListBoxOption"));
     let rows = rows.map(|row| row.split(" #").next().unwrap().to_string());
-    let title = find_node(&outline, "Heading").expect("a title");
-    let title = title.split('"').nth(1).unwrap().to_string();
+    let page = find_node(&outline, "Main").expect("a page");
+    let title = page.split('"').nth(1).unwrap().to_string();
     (rows.collect(), title)
 }
 
@@ -407,7 +407,7 @@ pub fn a_row_of_the_agents_window_is_chosen_by_a_press_and_by_the_keys() {
     let mut lapce = Lapce::start(two_files());
     open(&mut lapce);
     let expected = |chosen: &str| {
-        let rows = ["Overview", "Pull Requests", "Reviews"].map(|name| {
+        let rows = ["Overview", "Pull requests", "Reviews"].map(|name| {
             let is_chosen = name == chosen;
             format!(
                 "ListBoxOption \"{name}\"{}",
@@ -422,7 +422,7 @@ pub fn a_row_of_the_agents_window_is_chosen_by_a_press_and_by_the_keys() {
     assert_eq!(shown(&mut lapce), expected("Reviews"));
     lapce.press_key("ArrowUp", &[]);
     lapce.settle();
-    assert_eq!(shown(&mut lapce), expected("Pull Requests"));
+    assert_eq!(shown(&mut lapce), expected("Pull requests"));
     assert!(has_node(
         &lapce.snapshot(),
         "Label value=\"No pull requests yet\""
@@ -485,8 +485,8 @@ pub fn a_narrow_agents_window_keeps_320_for_the_page() {
     for (width, left) in [(560, 240.0), (300, 0.0), (1280, 304.0)] {
         let size = PhysicalSize::new(width, 600);
         send(&mut lapce, window, WindowEvent::SurfaceResized(size));
-        let (x0, ..) = lapce.node_bounds("Heading");
-        assert_eq!(x0 - 28.0, left, "{width} wide");
+        let (x0, ..) = lapce.node_bounds("Main");
+        assert_eq!(x0, left, "{width} wide");
     }
 }
 

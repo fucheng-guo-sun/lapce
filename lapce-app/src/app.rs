@@ -129,12 +129,12 @@ use crate::{
     status::status,
     tab_name::{self, TabNameView},
     text_input::TextInputBuilder,
-    title::title,
+    title::{title, window_controls_view},
     tracing::*,
     typing::Typing,
     update::ReleaseInfo,
     window::{TabsInfo, WindowData, WindowInfo},
-    window_frame::{resize_edges, window_controls_view},
+    window_frame::resize_edges,
     window_tab::{Focus, MessageAction, WindowMessage, WindowTabData},
     workspace::{LapceWorkspace, LapceWorkspaceType},
 };
@@ -4265,6 +4265,7 @@ fn workspace_tab_header(window_data: WindowData) -> impl View {
     let add_icon_width = RwSignal::new(0.0);
     let window_control_width = RwSignal::new(0.0);
     let window_maximized = window_data.common.window_maximized;
+    let num_window_tabs = window_data.num_window_tabs;
     let window_command = window_data.common.window_command;
 
     let tab_width = Memo::new(move |_| {
@@ -4562,8 +4563,9 @@ fn workspace_tab_header(window_data: WindowData) -> impl View {
                 .children(Empty::new())
                 .style(|s| s.height_full().flex_basis(0.0).flex_grow(1.0f32)),
             window_controls_view(
-                move || window_command.send(WindowCommand::CloseWindow),
-                || false,
+                window_command,
+                false,
+                num_window_tabs,
                 window_maximized,
                 config.read_only(),
             )

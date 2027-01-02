@@ -1,17 +1,19 @@
 //! What is in the Agents window of Lapce, for work with coding agents. Lapce opens it and keeps its
 //! place.
 
+mod bar_button;
 mod given;
-mod icon_button;
+mod icons;
 mod page;
 mod sidebar;
+mod tip;
 mod title_bar;
 mod view;
 
 use floem::{style::Style, unit::LineHeightValue};
 use floem_store::Store;
 
-pub use given::{Given, Icons, Look, Sidebar};
+pub use given::{Bar, Colors, Given, Look, Sidebar};
 pub use page::Page;
 pub use view::AgentsView;
 

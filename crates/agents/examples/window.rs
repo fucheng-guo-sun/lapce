@@ -9,17 +9,18 @@ use std::{
     rc::Rc,
     task::{Context, Poll, Waker},
     thread,
+    time::Duration,
 };
 
 use floem::{
-    AnyView, Application, IntoView, ParentView,
+    Application, IntoView, ParentView,
     headless::HeadlessHarness,
-    peniko::Color,
     reactive::{Memo, RwSignal, SignalGet, SignalUpdate},
+    ui_events::keyboard::{Code, Key, Modifiers, NamedKey},
     views::{Button, Decorators, Empty, Stack},
     window::WindowConfig,
 };
-use lapce_agents::{AgentsView, Given, Icons, Look, Sidebar};
+use lapce_agents::{AgentsView, Bar, Colors, Given, Look, Sidebar};
 
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -42,28 +43,56 @@ fn main() {
 
 fn example() -> impl IntoView {
     let is_light = RwSignal::new(false);
-    let buttons = Button::new()
+    let change = Button::new()
         .children("Dark / Light")
         .on_click(move |_| is_light.update(|is_light| *is_light = !*is_light))
-        .style(|s| s.margin_right(12.0));
-    let look = Memo::new(move |_| match is_light.get() {
-        true => light(),
-        false => dark(),
-    });
-    window(look, Sidebar::default(), buttons.into_any())
+        .style(|s| s.absolute().inset_right(12.0).inset_top(10.0).z_index(4));
+    let look = Memo::new(move |_| look(is_light.get()));
+    let window = window(look, Sidebar::default(), System::Mac);
+    Stack::new()
+        .children((window, change))
+        .style(|s| s.size_full())
 }
 
-fn window(look: Memo<Look>, sidebar: Sidebar, buttons: AnyView) -> impl IntoView {
+/// What the system has of the title bar.
+#[derive(Clone, Copy)]
+enum System {
+    Mac,
+    Other,
+}
+
+fn look(is_light: bool) -> Look {
+    Look {
+        colors: match is_light {
+            true => Colors::LIGHT,
+            false => Colors::DARK,
+        },
+        font_family: None,
+        zoom: 1.0,
+    }
+}
+
+fn window(look: Memo<Look>, sidebar: Sidebar, system: System) -> impl IntoView {
     let window = AgentsView::new(Given {
         look,
         sidebar,
         keep_sidebar: Rc::new(|_| {}),
-        system_buttons: 0.0,
-        buttons,
+        bar: match system {
+            System::Mac => Bar::Mac {
+                is_full_screen: Memo::new(|_| false),
+            },
+            System::Other => Bar::Logo { has_buttons: true },
+        },
         edges: Empty::new().style(|s| s.hide()).into_any(),
     });
     Stack::new().children(window).style(|s| s.size_full())
 }
+
+/// The middle of the first row, from the top.
+const ROWS: f64 = 72.0;
+
+/// What is done in the window before its picture.
+type Does = fn(&mut HeadlessHarness);
 
 fn write_pictures(folder: &Path) {
     fs::create_dir_all(folder).expect("the folder is made");
@@ -72,33 +101,76 @@ fn write_pictures(folder: &Path) {
         is_folded: true,
         ..usual
     };
-    let wide = |width| Sidebar { width, ..usual };
     let first = (1280.0, 800.0);
-    for (name, look, sidebar, size) in [
-        ("dark", dark(), usual, first),
-        ("light", light(), usual, first),
-        ("dark-folded", dark(), folded, first),
-        ("light-folded", light(), folded, first),
-        ("dark-sidebar-220", dark(), wide(Sidebar::NARROWEST), first),
-        ("dark-sidebar-480", dark(), wide(Sidebar::WIDEST), first),
-        ("dark-narrow-window", dark(), usual, (520.0, 800.0)),
-    ] {
-        let path = folder.join(name).with_extension("png");
-        write_picture(&path, look, sidebar, size);
-        println!("{}", path.display());
+    let rests: Does = |_| {};
+    for (name, sidebar, system, size, does) in [
+        ("overview", usual, System::Mac, first, rests),
+        ("prs", usual, System::Mac, first, |h| press_row(h, 1.0)),
+        ("rev", usual, System::Mac, first, |h| press_row(h, 2.0)),
+        ("folded", folded, System::Mac, first, rests),
+        ("linux", usual, System::Other, first, rests),
+        ("narrow", usual, System::Mac, (520.0, 800.0), rests),
+    ]
+        as [(&str, Sidebar, System, (f64, f64), Does); 6]
+    {
+        for (theme, is_light) in [("dark", false), ("light", true)] {
+            let path = folder.join(format!("{name}-{theme}.png"));
+            write_picture(&path, look(is_light), sidebar, system, size, does);
+        }
+    }
+    for (name, does) in [
+        ("focus-fold", |h| press_tab(h, 1)),
+        ("focus-row", |h| press_tab(h, 2)),
+        ("focus-line", |h| press_tab(h, 3)),
+        ("tip", |h| {
+            h.pointer_move(100.0, 24.0);
+            h.advance_clock(Duration::from_millis(500));
+        }),
+    ] as [(&str, Does); 4]
+    {
+        let path = folder.join(format!("{name}-dark.png"));
+        write_picture(&path, look(false), usual, System::Mac, first, does);
+    }
+}
+
+fn press_row(harness: &mut HeadlessHarness, row: f64) {
+    harness.click(100.0, ROWS + 32.0 * row);
+    // Away from the row.
+    harness.pointer_move(700.0, 700.0);
+}
+
+fn press_tab(harness: &mut HeadlessHarness, times: usize) {
+    for _ in 0..times {
+        let tab = Key::Named(NamedKey::Tab);
+        harness.key_press(tab, Code::Tab, Modifiers::empty());
+        harness.settle().expect("it comes to rest");
     }
 }
 
 /// With two pixels to a point.
-fn write_picture(path: &Path, look: Look, sidebar: Sidebar, size: (f64, f64)) {
+fn write_picture(
+    path: &Path,
+    look: Look,
+    sidebar: Sidebar,
+    system: System,
+    size: (f64, f64),
+    does: Does,
+) {
     let mut harness = HeadlessHarness::open(
         |_| {
             let look = Memo::new(move |_| look.clone());
-            window(look, sidebar, Empty::new().into_any())
+            window(look, sidebar, system)
         },
         size,
     );
     harness.set_scale(2.0);
+    harness.settle().expect("it comes to rest");
+    does(&mut harness);
+    for _ in 0..3 {
+        harness.settle().expect("it comes to rest");
+        // What comes and goes slowly is there.
+        harness.advance_clock(Duration::from_millis(300));
+    }
     harness.settle().expect("it comes to rest");
     // Only another thread can ask for it.
     let (handle, id) = (harness.automation_handle(), harness.window_id());
@@ -124,64 +196,4 @@ fn write_picture(path: &Path, look: Look, sidebar: Sidebar, size: (f64, f64)) {
     let mut png = png.write_header().expect("the picture is written");
     png.write_image_data(&picture.data)
         .expect("the picture is written");
-}
-
-fn rgb(rgb: u32) -> Color {
-    let [_, r, g, b] = rgb.to_be_bytes();
-    Color::from_rgb8(r, g, b)
-}
-
-fn icons() -> Icons {
-    macro_rules! icon {
-        ($name:literal) => {
-            include_str!(concat!("../../../icons/codicons/", $name, ".svg")).into()
-        };
-    }
-    Icons {
-        sidebar: icon!("layout-sidebar-left"),
-        sidebar_folded: icon!("layout-sidebar-left-off"),
-        overview: icon!("home"),
-        pull_requests: icon!("git-pull-request"),
-        reviews: icon!("code-review"),
-    }
-}
-
-fn dark() -> Look {
-    Look {
-        text: rgb(0xABB2BF),
-        dim: rgb(0x5C6370),
-        icon: rgb(0xABB2BF),
-        frame: rgb(0x21252B),
-        page: rgb(0x282C34),
-        line: rgb(0x000000),
-        chosen: rgb(0x2C313A),
-        hovered: rgb(0x343A45),
-        pressed: rgb(0x5C6370),
-        focus: rgb(0xCCCCCC),
-        dragged: rgb(0x528BFF),
-        tip: rgb(0x21252B),
-        tip_text: rgb(0xABB2BF),
-        font_family: None,
-        icons: icons(),
-    }
-}
-
-fn light() -> Look {
-    Look {
-        text: rgb(0x383A42),
-        dim: rgb(0xA0A1A7),
-        icon: rgb(0x383A42),
-        frame: rgb(0xEAEAEB),
-        page: rgb(0xFAFAFA),
-        line: rgb(0xB4B4B4),
-        chosen: rgb(0xDBDBDC),
-        hovered: rgb(0xCBCBCB),
-        pressed: rgb(0xA0A1A7),
-        focus: rgb(0x000000),
-        dragged: rgb(0x526FFF),
-        tip: rgb(0xEAEAEB),
-        tip_text: rgb(0x383A42),
-        font_family: None,
-        icons: icons(),
-    }
 }

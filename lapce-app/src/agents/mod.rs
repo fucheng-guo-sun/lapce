@@ -17,24 +17,23 @@ use floem::{
     views::Decorators,
     window::{Window, WindowConfig, WindowId},
 };
-use lapce_agents::{AgentsView, Given, Sidebar};
+use lapce_agents::{AgentsView, Bar, Given, Sidebar};
 use serde::{Deserialize, Serialize};
 
 use self::{keys::AgentsKeys, look::look_from};
 use crate::{
-    app::AppData,
-    db::LapceDb,
-    keypress::KeyPressData,
-    quit::ask_in_front,
-    window_frame::{resize_edges, window_controls_view},
+    app::AppData, db::LapceDb, keypress::KeyPressData, quit::ask_in_front,
+    window_frame::resize_edges,
 };
 
 const TITLE: &str = "Agents - Lapce";
 
 const FIRST_SIZE: Size = Size::new(1280.0, 800.0);
 
-/// The room of the three buttons of macOS, as in the other windows.
-const SYSTEM_BUTTONS: f64 = 75.0;
+const SMALLEST: Size = Size::new(480.0, 360.0);
+
+/// Of the first of the three buttons of macOS, which are 16 high, in the middle of the bar.
+const MAC_BUTTONS: (f64, f64) = (18.0, 16.0);
 
 /// What the next start has of the window.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -147,14 +146,20 @@ impl AppData {
 
     fn agents_config(&self) -> WindowConfig {
         let kept = *self.agents.0.kept.borrow();
-        let config = self.default_window_config().title(TITLE).size(kept.size);
+        let config = self
+            .default_window_config()
+            .title(TITLE)
+            .size(kept.size)
+            .min_size(SMALLEST);
         let config = match kept.pos {
             Some(pos) => config.position(pos),
             None => config,
         };
         let has_own_title = cfg!(target_os = "macos")
             || self.config.get_untracked().core.custom_titlebar;
-        config.show_titlebar(!has_own_title)
+        config
+            .show_titlebar(!has_own_title)
+            .mac_os_config(|mac| mac.traffic_lights_offset(MAC_BUTTONS))
     }
 
     fn agents_view(&self, window: Window) -> impl View + use<> {
@@ -163,25 +168,24 @@ impl AppData {
         agents.keep(|kept| kept.is_open = true);
 
         let config = self.config.read_only();
-        let is_maximized = RwSignal::new(false);
+        let scale = self.window_scale;
+        let is_full_screen = RwSignal::new(false);
+        let has_own_title = config.get_untracked().core.custom_titlebar;
         let given = Given {
-            look: Memo::new(move |_| look_from(&config.get())),
+            look: Memo::new(move |_| look_from(&config.get(), scale.get())),
             sidebar: agents.0.kept.borrow().sidebar,
             keep_sidebar: {
                 let agents = agents.clone();
                 Rc::new(move |sidebar| agents.keep(|kept| kept.sidebar = sidebar))
             },
-            system_buttons: match cfg!(target_os = "macos") {
-                true => SYSTEM_BUTTONS,
-                false => 0.0,
+            bar: match cfg!(target_os = "macos") {
+                true => Bar::Mac {
+                    is_full_screen: Memo::new(move |_| is_full_screen.get()),
+                },
+                false => Bar::Logo {
+                    has_buttons: has_own_title,
+                },
             },
-            buttons: window_controls_view(
-                move || window.close(),
-                || false,
-                is_maximized,
-                config,
-            )
-            .into_any(),
             edges: resize_edges(config).into_any(),
         };
         let view = AgentsView::new(given);
@@ -203,7 +207,6 @@ impl AppData {
                 app.menu_without_an_editor(&keys.get(), Some(window))
             })
         };
-        let scale = self.window_scale;
         let app = self.clone();
         let [resized, moved, gained, lost] = std::array::from_fn(|_| agents.clone());
         view.window_scale(move || scale.get())
@@ -215,12 +218,10 @@ impl AppData {
             })
             .on_event_stop(listener::WindowResized, move |_, size| {
                 resized.keep(|kept| kept.size = *size);
+                is_full_screen.set(fills_the_screen(window));
             })
             .on_event_stop(listener::WindowMoved, move |_, pos| {
                 moved.keep(|kept| kept.pos = Some(*pos));
-            })
-            .on_event_cont(listener::WindowMaximizeChanged, move |_, maximized| {
-                is_maximized.set(*maximized);
             })
             .on_event_stop(listener::WindowGainedFocus, move |_, _| {
                 gained.0.has_keys.set(true);
@@ -244,4 +245,11 @@ impl AppData {
             self.agents.keep(|kept| kept.is_open = false);
         }
     }
+}
+
+/// A window of macOS does so in full screen alone: else it is below the menu bar. In full screen on
+/// a screen with a notch it does not.
+fn fills_the_screen(window: Window) -> bool {
+    let bounds = window.outer_bounds();
+    bounds.is_some() && bounds == window.monitor_bounds()
 }

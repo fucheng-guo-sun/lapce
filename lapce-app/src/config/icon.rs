@@ -69,7 +69,6 @@ impl LapceIcons {
     pub const COMMENT_NEW: &'static str = "comment.new";
     pub const COMMENT_EDIT: &'static str = "comment.edit";
     pub const COMMENT_DELETE: &'static str = "comment.delete";
-    pub const AGENTS_OVERVIEW: &'static str = "agents.overview";
     pub const SCM: &'static str = "scm.icon";
     pub const SCM_DIFF_MODIFIED: &'static str = "scm.diff.modified";
     pub const SCM_DIFF_ADDED: &'static str = "scm.diff.added";
