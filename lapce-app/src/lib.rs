@@ -1,5 +1,6 @@
 pub mod about;
 pub mod action_button;
+pub mod agents;
 pub mod alert;
 pub mod all_work;
 pub mod app;
@@ -75,6 +76,7 @@ pub mod viewport;
 pub mod wave;
 pub mod web_link;
 pub mod window;
+mod window_frame;
 pub mod window_tab;
 pub mod work_search;
 pub mod workspace;

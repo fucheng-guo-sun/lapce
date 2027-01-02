@@ -22,7 +22,7 @@ path = "lapce-app/src/bin/lapce.rs"
 workspace = true
 
 [workspace]
-members = ["lapce-app", "lapce-proxy", "lapce-rpc", "lapce-core"]
+members = ["lapce-app", "lapce-proxy", "lapce-rpc", "lapce-core", "crates/agents"]
 
 [workspace.package]
 version      = "0.4.6"
@@ -77,6 +77,8 @@ psp-types = { git = "https://github.com/lapce/psp-types", rev = "f7fea28f59e7b2d
 lapce-core  = { path = "./lapce-core" }
 lapce-rpc   = { path = "./lapce-rpc" }
 lapce-proxy = { path = "./lapce-proxy" }
+
+lapce-agents = { path = "./crates/agents" }
 
 [workspace.dependencies.floem]
 # path = "../floem"

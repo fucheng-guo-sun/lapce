@@ -232,8 +232,11 @@ impl AppData {
         if is_minimized {
             window.set_minimized(false);
         }
-        if is_minimized || self.active_window.get_untracked() != id {
-            window.focus();
+        if is_minimized
+            || self.active_window.get_untracked() != id
+            || self.agents.has_keys()
+        {
+            ask_in_front(window);
         }
     }
 
@@ -352,6 +355,12 @@ impl AppData {
         let more = names.len() - shown;
         format!("{}\nand {more} more", names[..shown].join("\n"))
     }
+}
+
+pub(crate) fn ask_in_front(window: Window) {
+    #[cfg(feature = "test-support")]
+    crate::test_support::note_asked_in_front(window.id());
+    window.focus();
 }
 
 /// What to call each file, once: two windows can have one file each with a text of its own.

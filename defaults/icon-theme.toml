@@ -65,6 +65,8 @@ name = "Lapce Codicons"
 "checks.passed" = "check.svg"
 "checks.failed" = "x.svg"
 "checks.running" = "dot.svg"
+"agents.overview" = "home.svg"
+
 "review.icon" = "code-review.svg"
 "review.part" = "color-mode.svg"
 "review.tree" = "list-tree.svg"

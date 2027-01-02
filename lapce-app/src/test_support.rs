@@ -12,6 +12,7 @@ use std::{
 use floem::{
     HeadlessApp,
     reactive::{Effect, Scope, SignalGet},
+    window::WindowId,
 };
 use lapce_core::directory::Directory;
 use lapce_rpc::file::PathObject;
@@ -56,6 +57,17 @@ pub(crate) fn count_a_line_laid_out() {
 /// How many lines of its editors Lapce has laid out, since it started.
 pub fn lines_laid_out() -> usize {
     LINES_LAID_OUT.load(Ordering::Relaxed)
+}
+
+static ASKED_IN_FRONT: Mutex<Option<WindowId>> = Mutex::new(None);
+
+pub(crate) fn note_asked_in_front(window: Option<WindowId>) {
+    *ASKED_IN_FRONT.lock().unwrap() = window;
+}
+
+/// The window that Lapce last asked the system to bring in front.
+pub fn asked_in_front() -> Option<WindowId> {
+    *ASKED_IN_FRONT.lock().unwrap()
 }
 
 static PAINTED_BRACKETS: Mutex<Option<(usize, usize)>> = Mutex::new(None);

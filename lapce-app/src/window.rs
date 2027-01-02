@@ -461,6 +461,9 @@ impl WindowData {
                 self.app_command
                     .send(AppCommand::CloseWindow(self.window_id));
             }
+            WindowCommand::OpenAgentsWindow => {
+                self.app_command.send(AppCommand::OpenAgentsWindow);
+            }
             WindowCommand::Quit => {
                 self.app_command.send(AppCommand::Quit);
                 return;

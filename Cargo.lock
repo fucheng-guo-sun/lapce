@@ -3223,6 +3223,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lapce-agents"
+version = "0.4.6"
+dependencies = [
+ "floem",
+ "floem_store",
+ "serde",
+]
+
+[[package]]
 name = "lapce-app"
 version = "0.4.6"
 dependencies = [
@@ -3249,6 +3258,7 @@ dependencies = [
  "indexmap",
  "interprocess",
  "itertools 0.12.1",
+ "lapce-agents",
  "lapce-core",
  "lapce-proxy",
  "lapce-rpc",

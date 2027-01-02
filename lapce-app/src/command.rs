@@ -493,6 +493,10 @@ pub enum LapceWorkbenchCommand {
     #[strum(serialize = "close_window")]
     CloseWindow,
 
+    #[strum(message = "Open Agents Window (Experimental)")]
+    #[strum(serialize = "open_agents_window")]
+    OpenAgentsWindow,
+
     #[strum(message = "New File")]
     #[strum(serialize = "new_file")]
     NewFile,
@@ -932,6 +936,7 @@ impl LapceWorkbenchCommand {
             | ReloadWindow
             | NewWindow
             | CloseWindow
+            | OpenAgentsWindow
             | ConnectSshHost
             | DisconnectRemote
             | PaletteLine
@@ -1287,6 +1292,7 @@ pub enum WindowCommand {
     PreviousWorkspaceTab,
     NewWindow,
     CloseWindow,
+    OpenAgentsWindow,
     /// Quits Lapce, all its windows.
     Quit,
     /// Quits Lapce as [`Quit`](Self::Quit) does, and starts the new version.

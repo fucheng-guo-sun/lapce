@@ -9,7 +9,6 @@ use floem::{
     reactive::{Memo, ReadSignal, RwSignal, SignalGet, SignalUpdate, SignalWith},
     style::{AlignItems, CursorStyle, JustifyContent},
     views::{Decorators, DragWindowArea, Empty, Label, Stack, Svg},
-    window::Window,
 };
 use lapce_core::{command::EditCommand, meta};
 use lapce_rpc::proxy::ProxyStatus;
@@ -24,6 +23,7 @@ use crate::{
     listener::Listener,
     title_name::TitleNameView,
     update::ReleaseInfo,
+    window_frame::window_controls_view,
     window_tab::{CommonData, WindowTabData},
     workspace::LapceWorkspace,
 };
@@ -493,9 +493,8 @@ fn right(
                 ))
                 .style(move |s| s.margin_horiz(6.0)),
             window_controls_view(
-                window_command,
-                true,
-                num_window_tabs,
+                move || window_command.send(WindowCommand::CloseWindow),
+                move || num_window_tabs.get() > 1,
                 window_maximized,
                 config,
             ),
@@ -554,64 +553,4 @@ pub fn title(window_tab_data: Rc<WindowTabData>) -> impl View {
                 .border_color(config.color(LapceColor::LAPCE_BORDER))
         })
         .debug_name("Title / Top Bar")
-}
-
-pub fn window_controls_view(
-    window_command: Listener<WindowCommand>,
-    is_title: bool,
-    num_window_tabs: Memo<usize>,
-    window_maximized: RwSignal<bool>,
-    config: ReadSignal<Arc<LapceConfig>>,
-) -> impl View {
-    Stack::new()
-        .children((
-            clickable_icon(
-                || LapceIcons::WINDOW_MINIMIZE,
-                || {
-                    Window::current().set_minimized(true);
-                },
-                || false,
-                || false,
-                || "Minimize",
-                config,
-            )
-            .style(|s| s.margin_right(16.0).margin_left(10.0)),
-            clickable_icon(
-                move || {
-                    if window_maximized.get() {
-                        LapceIcons::WINDOW_RESTORE
-                    } else {
-                        LapceIcons::WINDOW_MAXIMIZE
-                    }
-                },
-                move || {
-                    Window::current()
-                        .set_maximized(!window_maximized.get_untracked());
-                },
-                || false,
-                || false,
-                || "Maximize",
-                config,
-            )
-            .style(|s| s.margin_right(16.0)),
-            clickable_icon(
-                || LapceIcons::WINDOW_CLOSE,
-                move || {
-                    window_command.send(WindowCommand::CloseWindow);
-                },
-                || false,
-                || false,
-                || "Close Window",
-                config,
-            )
-            .style(|s| s.margin_right(6.0)),
-        ))
-        .style(move |s| {
-            s.apply_if(
-                cfg!(target_os = "macos")
-                    || !config.get_untracked().core.custom_titlebar
-                    || (is_title && num_window_tabs.get() > 1),
-                |s| s.hide(),
-            )
-        })
 }

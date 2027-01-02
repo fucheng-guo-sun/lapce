@@ -46,12 +46,12 @@ use floem::{
     text::{FontStyle, FontWeight, TextBoxEdge},
     unit::{LengthAuto, UnitExt},
     views::{
-        Clip, Decorators, DragResizeWindowArea, DragWindowArea, Empty, Label,
-        RichText, Stack, Svg, Tab, Tooltip, VirtualStack, VirtualVector,
+        Clip, Decorators, DragWindowArea, Empty, Label, RichText, Stack, Svg, Tab,
+        Tooltip, VirtualStack, VirtualVector,
         editor::{core::register::Clipboard, text::SystemClipboard},
         scroll::{PropagatePointerWheel, Scroll, VerticalScrollAsHorizontal},
     },
-    window::{ResizeDirection, Window, WindowConfig, WindowId},
+    window::{Window, WindowConfig, WindowId},
 };
 use lapce_core::{
     command::{EditCommand, FocusCommand},
@@ -72,7 +72,9 @@ use serde::{Deserialize, Serialize};
 use tracing_subscriber::{filter::Targets, reload::Handle};
 
 use crate::{
-    about, alert,
+    about,
+    agents::Agents,
+    alert,
     caret_note::CaretNoteView,
     clean_up::AllCleanUps,
     code_action::CodeActionStatus,
@@ -127,11 +129,12 @@ use crate::{
     status::status,
     tab_name::{self, TabNameView},
     text_input::TextInputBuilder,
-    title::{title, window_controls_view},
+    title::title,
     tracing::*,
     typing::Typing,
     update::ReleaseInfo,
     window::{TabsInfo, WindowData, WindowInfo},
+    window_frame::{resize_edges, window_controls_view},
     window_tab::{Focus, MessageAction, WindowMessage, WindowTabData},
     workspace::{LapceWorkspace, LapceWorkspaceType},
 };
@@ -213,6 +216,8 @@ pub enum AppCommand {
         message: Option<(String, ShowMessageParams)>,
     },
     WindowGotFocus(WindowId),
+    /// Opens the Agents window, or brings it in front.
+    OpenAgentsWindow,
     BringForward(WindowId),
     WindowClosed(WindowId),
     /// Quits Lapce, after a question if there is unsaved text.
@@ -250,6 +255,7 @@ pub struct AppData {
     pub kept_work: AllKeptWork,
     /// The work in front of a person, in whichever window.
     pub work_in_front: RcRwSignal<Option<InFront>>,
+    pub agents: Agents,
 }
 
 impl AppData {
@@ -329,8 +335,14 @@ impl AppData {
             folds: AllFolds::new(db.comments_folder()),
             kept_work: AllKeptWork::new(db.comments_folder()),
             work_in_front: RcRwSignal::new(None),
+            agents: Agents::new(&db),
         };
+        let has_paths = !paths.is_empty();
         let app = app_data.create_windows(app, db.clone(), paths);
+        let app = match has_paths {
+            true => app,
+            false => app_data.open_last_agents(app),
+        };
         {
             let app_data = app_data.clone();
             app_data.app_command.listen(move |command| {
@@ -373,7 +385,7 @@ impl AppData {
         (app_data, app)
     }
 
-    fn default_window_config(&self) -> WindowConfig {
+    pub(crate) fn default_window_config(&self) -> WindowConfig {
         WindowConfig::default()
             .apply_default_theme(false)
             .title("Lapce")
@@ -654,6 +666,7 @@ impl AppData {
             AppCommand::WindowGotFocus(window_id) => {
                 self.active_window.set(window_id);
             }
+            AppCommand::OpenAgentsWindow => self.open_agents(),
             AppCommand::BringForward(window_id) => self.bring_forward(window_id),
             AppCommand::Quit => self.quit(),
             AppCommand::RestartToUpdate => self.restart_to_update(),
@@ -877,126 +890,7 @@ impl AppData {
             .children((
                 workspace_tab_header(window_data.clone()),
                 window(window_data.clone()),
-                Stack::new()
-                    .children((
-                        DragResizeWindowArea::new(ResizeDirection::West)
-                            .children(Empty::new())
-                            .style(|s| {
-                                s.absolute()
-                                    .width(4.0)
-                                    .height_full()
-                                    .pointer_events_auto()
-                            }),
-                        DragResizeWindowArea::new(ResizeDirection::North)
-                            .children(Empty::new())
-                            .style(|s| {
-                                s.absolute()
-                                    .width_full()
-                                    .height(4.0)
-                                    .pointer_events_auto()
-                            }),
-                        DragResizeWindowArea::new(ResizeDirection::East)
-                            .children(Empty::new())
-                            .style(|s| {
-                                s.absolute()
-                                    .inset_right(0.0)
-                                    .width(4.0)
-                                    .height_full()
-                                    .pointer_events_auto()
-                            }),
-                        DragResizeWindowArea::new(ResizeDirection::South)
-                            .children(Empty::new())
-                            .style(|s| {
-                                s.absolute()
-                                    .inset_bottom(0.0)
-                                    .width_full()
-                                    .height(4.0)
-                                    .pointer_events_auto()
-                            }),
-                        DragResizeWindowArea::new(ResizeDirection::NorthWest)
-                            .children(Empty::new())
-                            .style(|s| {
-                                s.absolute()
-                                    .width(20.0)
-                                    .height(4.0)
-                                    .pointer_events_auto()
-                            }),
-                        DragResizeWindowArea::new(ResizeDirection::NorthWest)
-                            .children(Empty::new())
-                            .style(|s| {
-                                s.absolute()
-                                    .width(4.0)
-                                    .height(20.0)
-                                    .pointer_events_auto()
-                            }),
-                        DragResizeWindowArea::new(ResizeDirection::NorthEast)
-                            .children(Empty::new())
-                            .style(|s| {
-                                s.absolute()
-                                    .inset_right(0.0)
-                                    .width(20.0)
-                                    .height(4.0)
-                                    .pointer_events_auto()
-                            }),
-                        DragResizeWindowArea::new(ResizeDirection::NorthEast)
-                            .children(Empty::new())
-                            .style(|s| {
-                                s.absolute()
-                                    .inset_right(0.0)
-                                    .width(4.0)
-                                    .height(20.0)
-                                    .pointer_events_auto()
-                            }),
-                        DragResizeWindowArea::new(ResizeDirection::SouthWest)
-                            .children(Empty::new())
-                            .style(|s| {
-                                s.absolute()
-                                    .inset_bottom(0.0)
-                                    .width(20.0)
-                                    .height(4.0)
-                                    .pointer_events_auto()
-                            }),
-                        DragResizeWindowArea::new(ResizeDirection::SouthWest)
-                            .children(Empty::new())
-                            .style(|s| {
-                                s.absolute()
-                                    .inset_bottom(0.0)
-                                    .width(4.0)
-                                    .height(20.0)
-                                    .pointer_events_auto()
-                            }),
-                        DragResizeWindowArea::new(ResizeDirection::SouthEast)
-                            .children(Empty::new())
-                            .style(|s| {
-                                s.absolute()
-                                    .inset_right(0.0)
-                                    .inset_bottom(0.0)
-                                    .width(20.0)
-                                    .height(4.0)
-                                    .pointer_events_auto()
-                            }),
-                        DragResizeWindowArea::new(ResizeDirection::SouthEast)
-                            .children(Empty::new())
-                            .style(|s| {
-                                s.absolute()
-                                    .inset_right(0.0)
-                                    .inset_bottom(0.0)
-                                    .width(4.0)
-                                    .height(20.0)
-                                    .pointer_events_auto()
-                            }),
-                    ))
-                    .debug_name("Drag Resize Areas")
-                    .style(move |s| {
-                        s.absolute()
-                            .size_full()
-                            .apply_if(
-                                cfg!(target_os = "macos")
-                                    || !config.get_untracked().core.custom_titlebar,
-                                |s| s.hide(),
-                            )
-                            .pointer_events_none()
-                    }),
+                resize_edges(config.read_only()),
             ))
             .style(|s| s.flex_col().size_full());
         let view_id = view.id();
@@ -4371,7 +4265,6 @@ fn workspace_tab_header(window_data: WindowData) -> impl View {
     let add_icon_width = RwSignal::new(0.0);
     let window_control_width = RwSignal::new(0.0);
     let window_maximized = window_data.common.window_maximized;
-    let num_window_tabs = window_data.num_window_tabs;
     let window_command = window_data.common.window_command;
 
     let tab_width = Memo::new(move |_| {
@@ -4669,9 +4562,8 @@ fn workspace_tab_header(window_data: WindowData) -> impl View {
                 .children(Empty::new())
                 .style(|s| s.height_full().flex_basis(0.0).flex_grow(1.0f32)),
             window_controls_view(
-                window_command,
-                false,
-                num_window_tabs,
+                move || window_command.send(WindowCommand::CloseWindow),
+                || false,
                 window_maximized,
                 config.read_only(),
             )

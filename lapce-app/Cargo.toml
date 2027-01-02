@@ -24,6 +24,7 @@ indexmap           = { workspace = true }
 interprocess       = { workspace = true }
 itertools          = { workspace = true }
 lapce-core         = { workspace = true }
+lapce-agents       = { workspace = true }
 lapce-proxy        = { workspace = true }
 lapce-rpc          = { workspace = true }
 floem_rope         = { workspace = true }

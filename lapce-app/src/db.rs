@@ -10,6 +10,7 @@ use lapce_rpc::plugin::VoltID;
 use sha2::{Digest, Sha256};
 
 use crate::{
+    agents::KeptAgents,
     app::{AppData, AppInfo},
     doc::DocInfo,
     editor::unified::DiffView,
@@ -26,6 +27,7 @@ use crate::{
 
 const APP: &str = "app";
 const WINDOW: &str = "window";
+const AGENTS_WINDOW: &str = "agents_window";
 const WORKSPACE_INFO: &str = "workspace_info";
 const WORKSPACE_FILES: &str = "workspace_files";
 const PANEL_ORDERS: &str = "panel_orders";
@@ -384,6 +386,15 @@ impl LapceDb {
             info.size.height = 600.0;
         }
         Ok(info)
+    }
+
+    pub fn get_agents_window(&self) -> KeptAgents {
+        let kept = self.files.read(&self.folder.join(AGENTS_WINDOW));
+        kept.unwrap_or_default()
+    }
+
+    pub fn save_agents_window(&self, kept: KeptAgents) {
+        self.files.put(self.folder.join(AGENTS_WINDOW), kept);
     }
 
     pub fn get_panel_orders(&self) -> Result<PanelOrder> {

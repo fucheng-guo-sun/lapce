@@ -1,0 +1,15 @@
+[package]
+name         = "lapce-agents"
+license      = { workspace = true }
+version      = { workspace = true }
+authors      = { workspace = true }
+edition      = { workspace = true }
+rust-version = { workspace = true }
+
+[lints]
+workspace = true
+
+[dependencies]
+floem       = { workspace = true }
+floem_store = { workspace = true }
+serde       = { workspace = true }

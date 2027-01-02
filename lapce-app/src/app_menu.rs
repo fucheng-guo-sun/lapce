@@ -4,6 +4,7 @@ use floem::{
     Application, Menu, Submenu,
     file::FileDialog,
     reactive::{Effect, Scope, SignalGet},
+    window::Window,
 };
 
 use crate::{
@@ -20,12 +21,17 @@ impl AppData {
             let config = app.config.get();
             let scope = Scope::new();
             let keys = KeyPressData::new(scope, &config);
-            Application::set_menu(app.menu_without_a_window(&keys));
+            Application::set_menu(app.menu_without_an_editor(&keys, None));
             scope.dispose();
         });
     }
 
-    fn menu_without_a_window(&self, keys: &KeyPressData) -> Menu {
+    /// With an entry that closes `window`, if there is one.
+    pub(crate) fn menu_without_an_editor(
+        &self,
+        keys: &KeyPressData,
+        window: Option<Window>,
+    ) -> Menu {
         let command = self.app_command;
         let new_window =
             move || command.send(AppCommand::NewWindow { folder: None });
@@ -56,7 +62,17 @@ impl AppData {
             .submenu("File", |menu| {
                 let menu =
                     entry(menu, "New Window", "new_window", Box::new(new_window));
-                entry(menu, "Open Folder", "open_folder", Box::new(open_folder))
+                let menu =
+                    entry(menu, "Open Folder", "open_folder", Box::new(open_folder));
+                match window {
+                    Some(window) => entry(
+                        menu,
+                        "Close Window",
+                        "close_window",
+                        Box::new(move || window.close()),
+                    ),
+                    None => menu,
+                }
             })
     }
 }

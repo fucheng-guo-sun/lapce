@@ -1287,6 +1287,12 @@ impl WindowTabData {
                     .window_command
                     .send(WindowCommand::CloseWindow);
             }
+            OpenAgentsWindow => {
+                self.common
+                    .window_common
+                    .window_command
+                    .send(WindowCommand::OpenAgentsWindow);
+            }
             // ==== Window Tabs ====
             NewWindowTab => {
                 self.common.window_common.window_command.send(
