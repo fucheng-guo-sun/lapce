@@ -7,6 +7,7 @@
 //! With `--features test-support,automation` and `LAPCE_TEST_BACKEND=window`, the same tests
 //! drive the Lapce binary in a real window instead; that needs a display.
 
+mod agents_window;
 mod brackets;
 mod branch_search;
 mod branches_panel;

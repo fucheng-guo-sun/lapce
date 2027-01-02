@@ -38,7 +38,7 @@ fn in_tabs<T: Send + 'static>(
 }
 
 /// Name and text of each document with unsaved text, for each window without a folder.
-fn unsaved(lapce: &Lapce) -> Vec<Vec<(String, String)>> {
+pub fn unsaved(lapce: &Lapce) -> Vec<Vec<(String, String)>> {
     in_tabs(lapce, |tab| {
         let mut all: Vec<_> = tab
             .main_split
@@ -69,7 +69,7 @@ fn texts(all: &[(&str, &str)]) -> Vec<(String, String)> {
 }
 
 /// Opens a window without a folder, and waits for its files to be read.
-fn new_window(lapce: &mut Lapce) {
+pub fn new_window(lapce: &mut Lapce) {
     let before = in_tabs(lapce, |_| ()).len();
     lapce.with_app(|app| {
         // A new window is as large as the one in front, which the system tells the size of.
@@ -130,7 +130,7 @@ fn open_in_new(lapce: &mut Lapce, name: Option<&str>) {
 }
 
 /// Types `text` at the start of an untitled file, or of `name`, in the newest such window.
-fn type_in_new(lapce: &mut Lapce, name: Option<&str>, text: &'static str) {
+pub fn type_in_new(lapce: &mut Lapce, name: Option<&str>, text: &'static str) {
     open_in_new(lapce, name);
     in_newest(lapce, move |tab| {
         let editor = tab.main_split.active_editor.get_untracked().unwrap();
