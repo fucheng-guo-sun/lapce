@@ -2,7 +2,6 @@ use floem::{
     IntoView, ParentView, View,
     event::listener,
     reactive::{Effect, RwSignal, SignalGet, SignalUpdate, SignalWith},
-    unit::TextBoxEdge,
     views::{Decorators, Stack},
 };
 use floem_store::Store;
@@ -65,7 +64,6 @@ impl IntoView for AgentsView {
                     .size_full()
                     .focusable()
                     .font_size(14.0)
-                    .text_center_edge(TextBoxEdge::Cap)
                     .color(look.colors.text)
                     .background(look.colors.page)
                     .apply_opt(look.font_family.clone(), |s, font| {
