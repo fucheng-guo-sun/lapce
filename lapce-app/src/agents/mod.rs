@@ -32,8 +32,9 @@ const FIRST_SIZE: Size = Size::new(1280.0, 800.0);
 
 const SMALLEST: Size = Size::new(480.0, 360.0);
 
-/// Of the first of the three buttons of macOS, which are 16 high, in the middle of the bar.
-const MAC_BUTTONS: (f64, f64) = (18.0, 16.0);
+/// Of the first of the three buttons of macOS. With it their middle is 24 from the top, the middle
+/// of the bar: macOS draws them a point above the middle of their own height.
+const MAC_BUTTONS: (f64, f64) = (18.0, 17.0);
 
 /// What the next start has of the window.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
