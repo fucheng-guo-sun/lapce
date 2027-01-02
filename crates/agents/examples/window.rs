@@ -1,9 +1,19 @@
 //! Opens the window without Lapce. The button at the right changes between dark and light.
+//!
+//! With `--pictures <folder>` it opens none, and writes pictures of it to that folder instead.
 
-use std::rc::Rc;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    pin::pin,
+    rc::Rc,
+    task::{Context, Poll, Waker},
+    thread,
+};
 
 use floem::{
-    Application, IntoView, ParentView,
+    AnyView, Application, IntoView, ParentView,
+    headless::HeadlessHarness,
     peniko::Color,
     reactive::{Memo, RwSignal, SignalGet, SignalUpdate},
     views::{Button, Decorators, Empty, Stack},
@@ -12,6 +22,11 @@ use floem::{
 use lapce_agents::{AgentsView, Given, Icons, Look, Sidebar};
 
 fn main() {
+    let mut args = std::env::args().skip(1);
+    if args.next().as_deref() == Some("--pictures") {
+        let folder = args.next().expect("the folder for the pictures");
+        return write_pictures(&PathBuf::from(folder));
+    }
     Application::new()
         .open_window(
             |_| example(),
@@ -31,18 +46,84 @@ fn example() -> impl IntoView {
         .children("Dark / Light")
         .on_click(move |_| is_light.update(|is_light| *is_light = !*is_light))
         .style(|s| s.margin_right(12.0));
+    let look = Memo::new(move |_| match is_light.get() {
+        true => light(),
+        false => dark(),
+    });
+    window(look, Sidebar::default(), buttons.into_any())
+}
+
+fn window(look: Memo<Look>, sidebar: Sidebar, buttons: AnyView) -> impl IntoView {
     let window = AgentsView::new(Given {
-        look: Memo::new(move |_| match is_light.get() {
-            true => light(),
-            false => dark(),
-        }),
-        sidebar: Sidebar::default(),
+        look,
+        sidebar,
         keep_sidebar: Rc::new(|_| {}),
         system_buttons: 0.0,
-        buttons: buttons.into_any(),
+        buttons,
         edges: Empty::new().style(|s| s.hide()).into_any(),
     });
     Stack::new().children(window).style(|s| s.size_full())
+}
+
+fn write_pictures(folder: &Path) {
+    fs::create_dir_all(folder).expect("the folder is made");
+    let usual = Sidebar::default();
+    let folded = Sidebar {
+        is_folded: true,
+        ..usual
+    };
+    let wide = |width| Sidebar { width, ..usual };
+    let first = (1280.0, 800.0);
+    for (name, look, sidebar, size) in [
+        ("dark", dark(), usual, first),
+        ("light", light(), usual, first),
+        ("dark-folded", dark(), folded, first),
+        ("light-folded", light(), folded, first),
+        ("dark-sidebar-220", dark(), wide(Sidebar::NARROWEST), first),
+        ("dark-sidebar-480", dark(), wide(Sidebar::WIDEST), first),
+        ("dark-narrow-window", dark(), usual, (520.0, 800.0)),
+    ] {
+        let path = folder.join(name).with_extension("png");
+        write_picture(&path, look, sidebar, size);
+        println!("{}", path.display());
+    }
+}
+
+/// With two pixels to a point.
+fn write_picture(path: &Path, look: Look, sidebar: Sidebar, size: (f64, f64)) {
+    let mut harness = HeadlessHarness::open(
+        |_| {
+            let look = Memo::new(move |_| look.clone());
+            window(look, sidebar, Empty::new().into_any())
+        },
+        size,
+    );
+    harness.set_scale(2.0);
+    harness.settle().expect("it comes to rest");
+    // Only another thread can ask for it.
+    let (handle, id) = (harness.automation_handle(), harness.window_id());
+    let asked = thread::spawn(move || {
+        let mut picture = pin!(handle.screenshot(id));
+        loop {
+            let mut cx = Context::from_waker(Waker::noop());
+            match picture.as_mut().poll(&mut cx) {
+                Poll::Ready(picture) => return picture,
+                Poll::Pending => thread::yield_now(),
+            }
+        }
+    });
+    while !asked.is_finished() {
+        harness.serve_automation();
+    }
+    let picture = asked.join().expect("it is asked for");
+    let picture = picture.expect("the window is drawn");
+    let file = fs::File::create(path).expect("the picture is made");
+    let mut png = png::Encoder::new(file, picture.width, picture.height);
+    png.set_color(png::ColorType::Rgba);
+    png.set_depth(png::BitDepth::Eight);
+    let mut png = png.write_header().expect("the picture is written");
+    png.write_image_data(&picture.data)
+        .expect("the picture is written");
 }
 
 fn rgb(rgb: u32) -> Color {

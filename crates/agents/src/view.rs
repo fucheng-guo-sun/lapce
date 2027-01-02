@@ -230,7 +230,8 @@ mod tests {
                     Brush::Solid(color) => Some(color.to_rgba8()),
                     _ => None,
                 })
-                .filter(|color| color.a > 0)
+                // The ground of every window, which the view lies over.
+                .filter(|color| color.a > 0 && color.r != 248)
                 .map(|color| color.r)
                 .collect();
             all.sort();

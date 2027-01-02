@@ -13,3 +13,7 @@ workspace = true
 floem       = { workspace = true }
 floem_store = { workspace = true }
 serde       = { workspace = true }
+
+[dev-dependencies]
+# The example writes its pictures with it.
+png = "0.17"

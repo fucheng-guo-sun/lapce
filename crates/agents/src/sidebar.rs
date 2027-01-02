@@ -107,6 +107,8 @@ impl IntoView for SidebarView {
                 s.width(sidebar.width)
                     .min_width(0.0)
                     .height_full()
+                    // Half of the handle lies over the page.
+                    .z_index(1)
                     .apply_if(sidebar.is_folded, |s| s.hide())
             })
             .debug_name("Sidebar")

@@ -3228,6 +3228,7 @@ version = "0.4.6"
 dependencies = [
  "floem",
  "floem_store",
+ "png",
  "serde",
 ]
 
